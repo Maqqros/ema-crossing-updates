@@ -11,6 +11,10 @@ The app itself (installed once; later versions install themselves).
 - **Diagnostics.** Long-press the app icon, then **Diagnostics**: the versions, the stored updates and a log of each start, with **Copy all** and **Try set-aside updates again**.
 - **The app updates itself.** When the update server offers a newer version of the app, it is downloaded, checked (the server's signed list, this app, newer, the same signing key) and handed to Android. Android may install it with no tap, or show a notification to tap.
 
+Pack 14, 2 December 2026 (arrives on its own, nothing to install)
+
+- **Look up any symbol from the Scan tab.** The Scan tab has a search box above its filters. Type a symbol or part of a name, for example PTT, AAPL or Nvidia; ".BK" is not needed and capitals do not matter. Crossings that match come first, the exact symbol at the top. Under them, **Other symbols** lists every other match: scanned symbols with no recent crossing, and anything Yahoo's search finds. Tap one to open its chart (Daily, Weekly, Hourly, with EMA 50 / 200 and its past crossings) even when it never crossed. **Add to watchlist** is on that page; Back returns to your search.
+
 Pack 13 (arrives on its own, nothing to install)
 
 - **Live price on the asset screen.** While an asset's screen is open its price updates by itself, at most once a second, with where it comes from and the price's own time. Crypto comes from Binance, under a second behind. Everything else comes from Yahoo, which sends some markets late: Thai shares about 30 minutes, the SET index 15 minutes, the dollar index 10 minutes; the screen then says how far behind. It is only shown: crossings and alerts still use closed bars.

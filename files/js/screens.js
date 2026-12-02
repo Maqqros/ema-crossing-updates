@@ -448,7 +448,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
   // --- the scan ---
   const SCAN = 2; // the Scan tab's place in the bottom bar
   V.SCAN = SCAN;
-  const scanFilter = { list: '', side: '' };
+  const scanFilter = { list: '', side: '', q: '' };
   V.scanFilter = scanFilter;
 
   /** The name of a scan rule, as on the watchlist: "EMA 50 / 200", "Weekly RSI 30 / 70". */
@@ -529,6 +529,30 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     st.hit = { x, frame: x.tf, back: keep ? keep.scrollTop : 0 };
     go('s:' + x.symbol);
   }
+  /** Opens the chart page of any symbol, crossing or not (from the Scan tab's search). */
+  function openLook(item) {
+    const keep = document.querySelector('[data-keep=scan]');
+    const listed = (M.scan.list && M.scan.list.symbols.find(x => x.symbol === item.symbol)) || null;
+    const x = { symbol: item.symbol, name: listed ? listed.name : (item.name || item.symbol), lists: listed ? listed.lists : [], look: true, tf: '1d' };
+    st.hit = { x, frame: '1d', back: keep ? keep.scrollTop : 0 };
+    go('s:' + x.symbol);
+  }
+  /** Puts a looked-up symbol on a watchlist with EMA 50 / 200: the one on screen when there is one list, else the user picks. */
+  function addLook(x, label) {
+    const done = list => {
+      M.add(label, x.symbol, list.id);
+      U.toast(`Added ${label} to ${list.name}.`);
+    };
+    if (M.lists.length === 1) return done(M.lists[0]);
+    U.dialog(close => ({
+      title: `Add ${label} to`,
+      body: h('div', { class: 'wrapflow' }, M.lists.map(l => U.chip(l.name, l.symbols.includes(x.symbol), () => {
+        close();
+        done(l);
+      }))),
+      actions: [['Cancel', close]]
+    }));
+  }
   const hitPrices = new Map(); // "symbol|tf" → {bars, busy, failed, at}: fetched for looking only, not saved
   function hitBars(symbol, tf) {
     const key = symbol + '|' + tf;
@@ -566,15 +590,20 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     }
     const x = s.x;
     const label = x.name === x.symbol ? x.symbol.replace(/\.BK$/, '') : x.name;
-    const rule = C.ruleAsset(x, x.symbol, label);
     const frame = s.frame;
-    const onChart = frame === x.tf ? rule : C.asset({ id: 'view', name: label, symbol, fast: 50, slow: 200, tf: frame });
+    const view = C.asset({ id: 'view', name: label, symbol, fast: 50, slow: 200, tf: frame });
+    const rule = x.look ? view : C.ruleAsset(x, x.symbol, label); // a looked-up symbol has no crossing: EMA 50 / 200 is shown
+    const onChart = x.look || frame !== x.tf ? view : rule;
     const v = hitBars(symbol, frame);
     const bars = v.bars;
     const kids = [];
     const quote = C.quoteOf(frame === '1d' ? bars : hitBars(symbol, '1d').bars); // the price is always the daily one
     if (quote) kids.push(priceHeader(quote));
-    kids.push(h('div', { class: 'card tight', style: 'margin-bottom:12px' },
+    if (x.look) {
+      kids.push(h('div', { class: 't-body-s muted', style: 'margin-bottom:8px' }, x.lists.length
+        ? `On the scan list (${x.lists.join(', ')}), with no recent crossing`
+        : 'Not on the scan list'));
+    } else kids.push(h('div', { class: 'card tight', style: 'margin-bottom:12px' },
       h('div', { class: 't-title-m ' + (x.up ? 'up' : 'down') }, (x.up ? '↑ ' : '↓ ') + C.crossText(rule, x.up)),
       h('div', { class: 't-body-m mt4' }, `${C.barDate(x.date, x.tf)} · ${C.ago(x.date)} · close ${C.money(x.close)} ${x.currency || ''}`.trim()),
       h('div', { class: 't-body-s muted mt4' }, `Found by the scan · on ${x.lists.join(', ')}`)));
@@ -585,20 +614,28 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     if (bars && bars.closes.length >= 2) {
       const key = 'scan:' + symbol + '|' + frame;
       kids.push(EMA.chart(bars, onChart, st.charts[key] || (st.charts[key] = {})));
-      if (onChart.id === 'view') kids.push(h('div', { class: 't-body-s muted mt8' }, `The scan found a ${C.tfWord(x.tf)} crossing, so the ${C.tfWord(frame)} chart shows EMA 50 / 200.`));
+      if (onChart.id === 'view' && !x.look) kids.push(h('div', { class: 't-body-s muted mt8' }, `The scan found a ${C.tfWord(x.tf)} crossing, so the ${C.tfWord(frame)} chart shows EMA 50 / 200.`));
     } else if (v.failed) {
       kids.push(U.card(null, U.empty(`Couldn't load ${C.tfWord(frame)} prices`, 'Check your connection, then pick the timeframe again.')));
     } else {
       kids.push(U.card(null, U.empty(`Loading ${C.tfWord(frame)} prices…`, 'This takes a moment.')));
     }
     const watched = M.has(symbol);
-    kids.push(h('div', { class: 'hrow mt16', style: 'gap:8px' },
-      U.btn(watched ? 'Add this crossing to a watchlist' : 'Add to watchlist', () => addHit(x)),
-      watched ? U.btn('Open on watchlist', () => go('d:' + symbol), 'outline') : null));
-    kids.push(h('div', { class: 't-body-s muted mt8' }, watched
-      ? 'It is on a watchlist already. Adding puts this crossing on it too, with alerts.'
-      : 'It is not on a watchlist, so no alerts come from it. Adding it puts it on one with this crossing.'));
-    if (bars && frame === x.tf && bars.closes.length >= C.need(rule)) {
+    if (x.look) {
+      kids.push(h('div', { class: 'hrow mt16', style: 'gap:8px' },
+        watched ? U.btn('Open on watchlist', () => go('d:' + symbol)) : U.btn('Add to watchlist', () => addLook(x, label))));
+      kids.push(h('div', { class: 't-body-s muted mt8' }, watched
+        ? 'It is on a watchlist already, with its alerts.'
+        : 'It is not on a watchlist, so no alerts come from it. Adding it puts it on one with EMA 50 / 200.'));
+    } else {
+      kids.push(h('div', { class: 'hrow mt16', style: 'gap:8px' },
+        U.btn(watched ? 'Add this crossing to a watchlist' : 'Add to watchlist', () => addHit(x)),
+        watched ? U.btn('Open on watchlist', () => go('d:' + symbol), 'outline') : null));
+      kids.push(h('div', { class: 't-body-s muted mt8' }, watched
+        ? 'It is on a watchlist already. Adding puts this crossing on it too, with alerts.'
+        : 'It is not on a watchlist, so no alerts come from it. Adding it puts it on one with this crossing.'));
+    }
+    if (bars && (x.look || frame === x.tf) && bars.closes.length >= C.need(rule)) {
       const crosses = C.crosses(rule, bars.closes);
       kids.push(trackRecord(bars, rule));
       kids.push(h('div', { class: 'section' }, `Past crossings · ${C.assetLabel(rule)}`),
@@ -669,6 +706,20 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
       h('div', { class: 'mt4' }, U.switchRow('Scan after each close', 'Thai shares after the Thai close, US shares after the US close, on each market\'s own clock. Weekends and holidays are skipped.', sc.scanOn, scanOn => M.setScan({ scanOn }))));
   }
 
+  /**
+   * Does a scan symbol match what was typed in the Scan tab's search box? The symbol with or without ".BK",
+   * or any part of the name. Capitals do not matter.
+   */
+  const scanMatch = (x, q) => {
+    const sym = x.symbol.toUpperCase(), up = q.toUpperCase();
+    return sym.includes(up) || sym.replace(/\.BK$/, '').includes(up) || String(x.name || '').toUpperCase().includes(up);
+  };
+  /** A symbol typed exactly (PTT or PTT.BK) is put first. */
+  const scanExact = (x, q) => {
+    const sym = x.symbol.toUpperCase(), up = q.toUpperCase();
+    return sym === up || sym.replace(/\.BK$/, '') === up;
+  };
+
   const scanProgressText = () => `Scanning… ${M.scan.done} of ${M.scan.total}`;
   /**
    * Shows the scan's progress without drawing the tab again. Drawing it for every symbol scanned threw the
@@ -679,6 +730,89 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     if (el) el.textContent = scanProgressText();
   };
 
+  /**
+   * Yahoo's answers for what was typed in the Scan tab's search box, so that any symbol can be looked up, scanned
+   * or not. Asked after a pause in typing; `refill` puts the answer on screen when it comes.
+   */
+  const scanLook = { q: '', results: null, busy: false, failed: false, timer: 0, seq: 0, refill: null };
+  function lookUp(q) {
+    if (q === scanLook.q) return;
+    clearTimeout(scanLook.timer);
+    const seq = ++scanLook.seq;
+    Object.assign(scanLook, { q, results: null, failed: false, busy: !!q });
+    if (!q) return;
+    scanLook.timer = setTimeout(async () => {
+      let results = [], failed = false;
+      try {
+        results = await K.search(q);
+      } catch (e) {
+        failed = true;
+      }
+      if (seq !== scanLook.seq) return;
+      Object.assign(scanLook, { results, failed, busy: false });
+      if (scanLook.refill) scanLook.refill();
+    }, 350);
+  }
+  V.scanLook = scanLook;
+
+  /** A symbol to look at, crossing or not: tapping opens its chart page. */
+  function lookRow(item) {
+    return h('div', { class: 'card tight', role: 'button', onclick: () => openLook(item) },
+      h('div', { class: 'hrow' },
+        h('div', { class: 'grow', style: 'min-width:0' },
+          h('div', { class: 't-body-l one-line', style: 'font-weight:600' }, item.title || (item.name === item.symbol ? item.symbol.replace(/\.BK$/, '') : item.name)),
+          h('div', { class: 't-body-s muted one-line' }, item.detail || item.symbol)),
+        M.has(item.symbol) ? h('div', { class: 'up', style: 'margin-left:4px', 'aria-label': 'On a watchlist' }, U.icon('check')) : null));
+  }
+
+  /** The list under the search box: the crossings that match, then any other symbol that matches, to look at. */
+  function scanResults(sc, hits, byFilters, q) {
+    const out = [];
+    let shown = hits.filter(byFilters);
+    if (!q) {
+      if (!shown.length) out.push(U.empty('No recent crossings', hits.length ? 'None match these filters.' : 'None of the symbols crossed in that span. Try a longer span or more rules below.'));
+      else {
+        out.push(h('div', { class: 'listhead' }, `${shown.length} recent crossing${shown.length === 1 ? '' : 's'}`));
+        for (const x of shown.slice(0, 200)) out.push(hitRow(x));
+        if (shown.length > 200) out.push(h('div', { class: 't-body-s muted center' }, `And ${shown.length - 200} more. Narrow it down with the filters or the search.`));
+      }
+      return out;
+    }
+    shown = shown.filter(x => scanMatch(x, q));
+    shown = shown.filter(x => scanExact(x, q)).concat(shown.filter(x => !scanExact(x, q)));
+    const hidden = hits.filter(x => scanMatch(x, q) && !byFilters(x)).length;
+    if (shown.length) {
+      out.push(h('div', { class: 'listhead' }, `${shown.length} recent crossing${shown.length === 1 ? '' : 's'} matching “${q}”`));
+      for (const x of shown.slice(0, 50)) out.push(hitRow(x));
+    }
+    if (hidden) out.push(h('div', { class: 't-body-s muted' }, `${hidden} more crossing${hidden === 1 ? '' : 's'} match “${q}” but not the filters above.`));
+    // Any other symbol, scanned or not, can be opened to see its chart.
+    const crossed = new Set(hits.map(x => x.symbol));
+    const seen = new Set();
+    const others = [];
+    const take = item => {
+      if (crossed.has(item.symbol) || seen.has(item.symbol)) return;
+      seen.add(item.symbol);
+      others.push(item);
+    };
+    const listed = sc.list.symbols.filter(x => scanMatch(x, q));
+    listed.filter(x => scanExact(x, q)).concat(listed.filter(x => !scanExact(x, q))).slice(0, 20)
+      .forEach(x => take({ symbol: x.symbol, name: x.name, detail: `${x.symbol} · on ${x.lists.join(', ')} · no recent crossing` }));
+    for (const r of scanLook.results || []) take({ symbol: r.symbol, name: r.name, detail: r.detail });
+    const typed = q.toUpperCase();
+    if (!scanLook.busy && !others.length && !shown.length && /^[A-Z0-9.^=-]{1,15}$/.test(typed)) {
+      take({ symbol: typed, name: typed, title: `Open “${typed}” anyway`, detail: `${typed} · not found by Yahoo search; its prices may still load` });
+    }
+    if (others.length) {
+      out.push(h('div', { class: 'listhead' }, shown.length ? 'Other symbols' : `Symbols matching “${q}”`));
+      for (const item of others) out.push(lookRow(item));
+    }
+    if (scanLook.busy) out.push(h('div', { class: 't-body-s muted' }, 'Searching Yahoo…'));
+    else if (scanLook.failed) out.push(h('div', { class: 't-body-s muted' }, "Yahoo search isn't reachable right now, so only the scan's own symbols are shown. Check your connection."));
+    if (!shown.length && !others.length && !scanLook.busy) out.push(U.empty(`Nothing found for “${q}”`, 'Try the symbol as Yahoo writes it, for example PTT.BK, AAPL or BTC-USD.'));
+    return out;
+  }
+
   function scanTab(wrap) {
     const sc = M.scan;
     if (!sc.list) {
@@ -688,7 +822,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     if (sc.running) wrap.appendChild(h('div', { class: 'progress' }));
     const hits = sc.results.hits || [];
     const lists = sc.list.lists.map(l => l.name);
-    const shown = hits.filter(x => (!scanFilter.list || x.lists.includes(scanFilter.list)) && (!scanFilter.side || (scanFilter.side === 'up') === x.up));
+    const byFilters = x => (!scanFilter.list || x.lists.includes(scanFilter.list)) && (!scanFilter.side || (scanFilter.side === 'up') === x.up);
     const kids = [];
     kids.push(h('div', null, sc.running
       ? h('div', { class: 't-body-m', id: 'scanprogress' }, scanProgressText())
@@ -697,6 +831,34 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
       kids.push(h('div', { class: 't-body-s err' }, `${sc.list.skipped.length} line${sc.list.skipped.length === 1 ? '' : 's'} of the list could not be read: ` +
         sc.list.skipped.slice(0, 3).map(x => `line ${x.line} (${x.why})`).join(', ')));
     }
+    // The search box. Typing changes only the list below it, not the whole tab, so the keyboard stays as it is.
+    const results = h('div', { class: 'list tight', style: 'padding:0' });
+    const input = h('input', {
+      id: 'scanq', type: 'text', value: scanFilter.q, placeholder: 'Search any symbol or name', autocapitalize: 'characters', autocomplete: 'off',
+      autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': 'Search for a symbol'
+    });
+    const trail = h('div', { class: 'trail' });
+    const fillResults = () => {
+      const q = scanFilter.q.trim();
+      trail.replaceChildren(q ? U.iconBtn('close', 'Clear the search', () => {
+        input.value = scanFilter.q = '';
+        fillResults();
+        input.focus();
+      }) : '');
+      lookUp(q);
+      scanLook.refill = () => {
+        if (results.isConnected) results.replaceChildren(...scanResults(sc, hits, byFilters, scanFilter.q.trim()));
+      };
+      results.replaceChildren(...scanResults(sc, hits, byFilters, q));
+    };
+    input.addEventListener('input', () => {
+      scanFilter.q = input.value;
+      fillResults();
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') input.blur(); // closes the keyboard so the results can be seen
+    });
+    if (sc.results.at) kids.push(h('div', { class: 'search', style: 'margin:0' }, h('div', { class: 'lead' }, U.icon('search')), input, trail));
     kids.push(h('div', { class: 'wrapflow' },
       U.chip('All', !scanFilter.list, () => {
         scanFilter.list = '';
@@ -713,19 +875,16 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
         scanFilter.side = scanFilter.side === 'down' ? '' : 'down';
         EMA.draw();
       })));
-    if (!sc.results.at) {
+    if (sc.results.at) {
+      fillResults();
+      kids.push(results);
+    } else {
       const seeded = !!(EMA.pack.files || {})['data/scan-seed.json'];
       kids.push(U.empty('No scan yet', (seeded
         ? `The app already holds 5 years of prices for ${sc.list.symbols.length} symbols, so the first scan only adds the weeks since. `
         : `The first scan downloads 5 years of prices for ${sc.list.symbols.length} symbols. `) +
         `At 2 requests a second that takes about ${Math.max(1, Math.round(sc.list.symbols.length / 2 / 60))} minutes. ` +
         'After that each scan takes only the latest prices. It also runs by itself after each market closes.', U.btn(sc.running ? 'Scanning…' : 'Scan now', M.scanNow, '', sc.running)));
-    } else if (!shown.length) {
-      kids.push(U.empty('No recent crossings', hits.length ? 'None match these filters.' : 'None of the symbols crossed in that span. Try a longer span or more rules below.'));
-    } else {
-      kids.push(h('div', { class: 'listhead' }, `${shown.length} recent crossing${shown.length === 1 ? '' : 's'}`));
-      for (const x of shown.slice(0, 200)) kids.push(hitRow(x));
-      if (shown.length > 200) kids.push(h('div', { class: 't-body-s muted center' }, `And ${shown.length - 200} more. Narrow it down with the filters.`));
     }
     const stale = (sc.results.stale || []).filter(x => !scanFilter.list || x.lists.includes(scanFilter.list));
     if (stale.length) {
