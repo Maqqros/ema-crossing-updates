@@ -1,11 +1,11 @@
 {
  "format": 1,
- "version": 14,
+ "version": 15,
  "name": "1.3",
  "minApi": 1,
- "notes": "Search box on the Scan tab: look up any symbol and open its chart, crossing or not.",
- "id": "34e6bee1",
- "built": "2 Dec 2026 14:55",
+ "notes": "RSI below 30 (oversold) is green and above 70 (overbought) is red everywhere; RSI and MACD circles are drawn on the price, not on the EMA 200 line.",
+ "id": "e1732727",
+ "built": "3 Dec 2026 11:32",
  "files": {
   "app.css": {
    "sha256": "a1eecd85fbcbb81e3de84c1e9a38bc41127d979b3248f0345f17748f292f8e55",
@@ -76,8 +76,8 @@
    "size": 4663
   },
   "data/changelog.md": {
-   "sha256": "7c7857bc6527aa113bb5ab3e281f82ae60a22295807082bc73ebe698c2ab9217",
-   "size": 19366
+   "sha256": "a18bea0d7b3a7e7594e327a87bd56a8e5bdf50c1a1a5a726133f499b6f2cce12",
+   "size": 19963
   },
   "data/scan-seed.json": {
    "sha256": "81a33f9c9999395cfb80eb676ef03367235fc277e3b705d7ec336045d150e5b1",
@@ -96,16 +96,16 @@
    "size": 9139
   },
   "js/chart.js": {
-   "sha256": "508b9bc9791d0cee71aad4fe539176460b0ec115dfd31d7caa9cecdd3756a6a5",
-   "size": 21617
+   "sha256": "b0cba7f5224f41fc64403a06892e1a1ebb8c526c91119b32e33620e6a25529f1",
+   "size": 22115
   },
   "js/check.js": {
-   "sha256": "dbd561cc3fc02b26a4682b06d794146bfd56bea93908d343cbffed5eabca177d",
-   "size": 17536
+   "sha256": "df98309f319aa515847d0bd88fbd751b6a30144d63dff6e942fe537f9d646560",
+   "size": 18048
   },
   "js/core.js": {
-   "sha256": "07fb5ac0fbc71f5bd737278f2d704a4fe99f0ee590d7f641df6475e759a79dad",
-   "size": 39583
+   "sha256": "c47518984960bb6f18df3866db182eda0431da8448ad0ea2e4a91effef0ac1c1",
+   "size": 39877
   },
   "js/data.js": {
    "sha256": "3da79a8cc799575454b9aee7db6c88aa1365f2bc4bc40c9daf6a06ea2acca852",
@@ -128,8 +128,8 @@
    "size": 20678
   },
   "js/screens.js": {
-   "sha256": "ac8bf22763b91938c2816c66d1c968ed1e278ec04fd2a92fee4b93ec6175c469",
-   "size": 83543
+   "sha256": "7cd3114b1519a065dba807ae17eff14bd07b7cb204de471c3ba1f7996e9cd1f5",
+   "size": 83770
   },
   "js/ui.js": {
    "sha256": "234019f80748f8d9ee5f0375aac936c1098ff0f677b579c8da543a0563e475ea",

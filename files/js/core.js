@@ -350,6 +350,11 @@ window.EMA = window.EMA || {};
     : a.kind === 'level' ? (up ? 'Closed above' : 'Closed below') : up ? 'Crossed above' : 'Crossed below';
   C.afterWord = (a, up) => a.kind === 'rsi' ? (up ? `After rising above ${a.slow}` : `After falling below ${a.fast}`)
     : a.kind === 'level' ? (up ? 'After closing above' : 'After closing below') : up ? 'After crossing above' : 'After crossing below';
+  /**
+   * The colour of an event, "up" (green) or "down" (red). Arrows follow the line's direction, colours its meaning:
+   * for RSI, falling below 30 (oversold) is green and rising above 70 (overbought) is red.
+   */
+  C.tone = (a, up) => (a && a.kind === 'rsi' ? !up : up) ? 'up' : 'down';
 
   // --- dates ----------------------------------------------------------------------------------------
   const two = n => String(n).padStart(2, '0');

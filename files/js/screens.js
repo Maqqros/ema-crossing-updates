@@ -179,8 +179,8 @@
           // An RSI alert shows the RSI itself in place of its two levels.
           const name = C.assetLabel(a);
           const label = a.kind === 'rsi' && e && e.emaFast != null ? name.slice(0, name.indexOf('RSI')) + 'RSI ' + e.emaFast.toFixed(0) : name;
-          if (e && e.state === 'above') pills.push(U.pill('↑ ' + label, 'up'));
-          else if (e && e.state === 'below') pills.push(U.pill('↓ ' + label, 'down'));
+          if (e && e.state === 'above') pills.push(U.pill('↑ ' + label, C.tone(a, true)));
+          else if (e && e.state === 'below') pills.push(U.pill('↓ ' + label, C.tone(a, false)));
           else pills.push(U.pill(label));
         }
       } else {
@@ -245,8 +245,8 @@
   }
 
   // --- alerts ---
-  const alertRow = (up, title, sub, tag, onClick) => h('div', { class: 'card tight hrow', role: onClick ? 'button' : null, onclick: onClick },
-    h('div', { class: 'dot ' + (up ? 'up' : 'down') }, up ? '↑' : '↓'),
+  const alertRow = (up, tone, title, sub, tag, onClick) => h('div', { class: 'card tight hrow', role: onClick ? 'button' : null, onclick: onClick },
+    h('div', { class: 'dot ' + tone }, up ? '↑' : '↓'),
     h('div', { class: 'grow', style: 'margin-left:12px' }, h('div', { class: 't-body-l' }, title), h('div', { class: 't-body-s muted' }, sub)),
     tag ? h('div', { style: 'margin-left:8px' }, U.pill(tag)) : null);
 
@@ -260,14 +260,16 @@
     const kids = [h('div', { class: 'listhead' }, 'Last 30 days')];
     if (!recent.length) kids.push(h('div', { class: 't-body-m muted' }, 'No crossings on your watchlists in the last 30 days.'));
     for (const r of recent) {
-      kids.push(alertRow(r.up, `${r.asset.name}: ${C.crossText(r.asset, r.up)}`,
+      kids.push(alertRow(r.up, C.tone(r.asset, r.up), `${r.asset.name}: ${C.crossText(r.asset, r.up)}`,
         `${C.barDate(r.date, r.asset.tf)} · ${C.ago(r.date)} · at ${C.money(r.close)} ${r.currency}`.trim(),
         r.notified ? 'Notified' : null, () => go('d:' + r.asset.symbol)));
     }
     if (older.length) {
       kids.push(h('div', { class: 'listhead' }, 'Earlier notifications'));
       for (const p of older) {
-        kids.push(alertRow(p.up, p.title, `${C.niceDate(p.date, true)} · ${C.ago(p.date)}`, null, p.symbol && M.has(p.symbol) ? () => go('d:' + p.symbol) : null));
+        // A saved notification keeps its words, not its alert: an RSI one is known by its title.
+        const tone = C.tone(/: RSI (rose above|fell below) /.test(p.title || '') ? { kind: 'rsi' } : null, p.up);
+        kids.push(alertRow(p.up, tone, p.title, `${C.niceDate(p.date, true)} · ${C.ago(p.date)}`, null, p.symbol && M.has(p.symbol) ? () => go('d:' + p.symbol) : null));
       }
     }
     return h('div', { class: 'body list tight', 'data-keep': 'alerts' }, kids);
@@ -490,7 +492,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     const days = C.daysSince(x.date);
     return h('div', { class: 'card tight', role: 'button', onclick: () => openHit(x) },
       h('div', { class: 'hrow' },
-        h('div', { class: 'dot ' + (x.up ? 'up' : 'down') }, x.up ? '↑' : '↓'),
+        h('div', { class: 'dot ' + C.tone(x, x.up) }, x.up ? '↑' : '↓'),
         h('div', { class: 'grow', style: 'margin-left:12px;min-width:0' },
           h('div', { class: 't-body-l one-line', style: 'font-weight:600' }, x.name === x.symbol ? x.symbol.replace(/\.BK$/, '') : x.name),
           h('div', { class: 't-body-s muted one-line' }, x.symbol)),
@@ -604,7 +606,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
         ? `On the scan list (${x.lists.join(', ')}), with no recent crossing`
         : 'Not on the scan list'));
     } else kids.push(h('div', { class: 'card tight', style: 'margin-bottom:12px' },
-      h('div', { class: 't-title-m ' + (x.up ? 'up' : 'down') }, (x.up ? '↑ ' : '↓ ') + C.crossText(rule, x.up)),
+      h('div', { class: 't-title-m ' + C.tone(x, x.up) }, (x.up ? '↑ ' : '↓ ') + C.crossText(rule, x.up)),
       h('div', { class: 't-body-m mt4' }, `${C.barDate(x.date, x.tf)} · ${C.ago(x.date)} · close ${C.money(x.close)} ${x.currency || ''}`.trim()),
       h('div', { class: 't-body-s muted mt4' }, `Found by the scan · on ${x.lists.join(', ')}`)));
     kids.push(h('div', { style: 'margin-bottom:8px' }, U.seg(EMA.catalog.frames, frame, tf => {
@@ -642,7 +644,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
         U.card({ style: 'padding:6px 16px' },
           crosses.length ? null : h('div', { class: 't-body-m muted', style: 'padding:10px 0' }, 'No crossing in the price history available.'),
           crosses.slice(-8).reverse().map(c => h('div', { class: 'hrow', style: 'padding:10px 0' },
-            h('div', { class: c.up ? 'up' : 'down', style: 'width:24px;font-weight:700' }, c.up ? '↑' : '↓'),
+            h('div', { class: C.tone(rule, c.up), style: 'width:24px;font-weight:700' }, c.up ? '↑' : '↓'),
             h('div', { class: 'grow' }, h('div', { class: 't-body-m' }, C.eventWord(rule, c.up)), h('div', { class: 't-body-s muted' }, C.barDate(bars.dates[c.index], rule.tf))),
             h('div', { class: 't-body-m', style: 'font-weight:500' }, C.money(bars.closes[c.index]))))));
     }
@@ -1165,7 +1167,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     else if (e.crossDate) sub = `${lead}Since ${C.barDate(e.crossDate, a.tf)} · ${C.ago(e.crossDate)}`;
     else sub = `${lead}No crossing in the price history`;
     return h('div', { class: 'card tight outlined hrow' + (selected && showChoice ? ' sel' : ''), role: showChoice ? 'button' : null, onclick: showChoice ? onPick : null },
-      h('div', { class: 'dot ' + (!settled ? '' : state === 'above' ? 'up' : 'down') }, !settled ? '•' : state === 'above' ? '↑' : '↓'),
+      h('div', { class: 'dot ' + (!settled ? '' : C.tone(a, state === 'above')) }, !settled ? '•' : state === 'above' ? '↑' : '↓'),
       h('div', { class: 'grow', style: 'margin-left:12px' },
         h('div', { class: 't-body-l', style: 'font-weight:600' }, title),
         h('div', { class: 't-body-s muted' }, a.muted ? 'Muted · ' + sub : sub),
@@ -1189,7 +1191,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
     const kids = [];
     for (const up of [true, false]) {
       const total = crosses.filter(x => x.up === up).length;
-      kids.push(h('div', { class: 't-body-l ' + (up ? 'up' : 'down'), style: `font-weight:600;margin:${up ? 0 : 14}px 0 4px` },
+      kids.push(h('div', { class: 't-body-l ' + C.tone(asset, up), style: `font-weight:600;margin:${up ? 0 : 14}px 0 4px` },
         `${up ? '↑' : '↓'} ${C.afterWord(asset, up)} · ${total} time${total === 1 ? '' : 's'}`));
       if (total === 0) {
         kids.push(h('div', { class: 't-body-m muted' }, 'Has not happened in the price history the app holds.'));
@@ -1399,7 +1401,7 @@ Pack ${EMA.pack.version} · id ${EMA.pack.id || 'none'}${EMA.pack.built ? ' · b
         U.card({ style: 'padding:6px 16px' },
           crosses.length ? null : h('div', { class: 't-body-m muted', style: 'padding:10px 0' }, 'No crossing in the price history available.'),
           crosses.slice(-8).reverse().map(c => h('div', { class: 'hrow', style: 'padding:10px 0' },
-            h('div', { class: c.up ? 'up' : 'down', style: 'width:24px;font-weight:700' }, c.up ? '↑' : '↓'),
+            h('div', { class: C.tone(asset, c.up), style: 'width:24px;font-weight:700' }, c.up ? '↑' : '↓'),
             h('div', { class: 'grow' }, h('div', { class: 't-body-m' }, C.eventWord(asset, c.up)), h('div', { class: 't-body-s muted' }, C.barDate(bars.dates[c.index], asset.tf))),
             h('div', { class: 't-body-m', style: 'font-weight:500' }, C.money(bars.closes[c.index]))))));
     }

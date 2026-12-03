@@ -11,6 +11,11 @@ The app itself (installed once; later versions install themselves).
 - **Diagnostics.** Long-press the app icon, then **Diagnostics**: the versions, the stored updates and a log of each start, with **Copy all** and **Try set-aside updates again**.
 - **The app updates itself.** When the update server offers a newer version of the app, it is downloaded, checked (the server's signed list, this app, newer, the same signing key) and handed to Android. Android may install it with no tap, or show a notification to tap.
 
+Pack 15, 3 December 2026 (arrives on its own, nothing to install)
+
+- **RSI colours now mean what traders expect.** RSI falling below 30 (oversold) is green and rising above 70 (overbought) is red, everywhere: the circles on the chart, Past crossings, How it went before, the alert cards, the Alerts tab, scan finds and the home-screen widget. The arrows still show which way the RSI moved.
+- **RSI and MACD circles sit on the price.** On an RSI or MACD alert's chart, each circle is drawn on that day's close, not on the yellow EMA 200 line, so it no longer looks like a moving-average crossing.
+
 Pack 14, 2 December 2026 (arrives on its own, nothing to install)
 
 - **Look up any symbol from the Scan tab.** The Scan tab has a search box above its filters. Type a symbol or part of a name, for example PTT, AAPL or Nvidia; ".BK" is not needed and capitals do not matter. Crossings that match come first, the exact symbol at the top. Under them, **Other symbols** lists every other match: scanned symbols with no recent crossing, and anything Yahoo's search finds. Tap one to open its chart (Daily, Weekly, Hourly, with EMA 50 / 200 and its past crossings) even when it never crossed. **Add to watchlist** is on that page; Back returns to your search.

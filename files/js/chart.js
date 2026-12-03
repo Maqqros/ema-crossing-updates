@@ -133,22 +133,30 @@
       ctx.fillText(text, w - tw, top + 1);
     }
 
+    function ring(cx, cy, tone) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = col.surface;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = col[tone];
+      ctx.stroke();
+    }
     const fastAt = i => fast ? fast[i] : closes[i];
     for (const c of crosses) {
+      if (c.onPrice) {
+        // An RSI event has no lines of its own on the price: it is ringed on the close of its bar.
+        if (c.index < from || c.index > to || closes[c.index] == null) continue;
+        ring(x(c.index), y(closes[c.index]), c.tone);
+        continue;
+      }
       if (c.index <= from || c.index > to) continue;
       const s0 = slow[c.index - 1], s1 = slow[c.index];
       const f0 = fastAt(c.index - 1), f1 = fastAt(c.index);
       if (s0 == null || s1 == null || f0 == null || f1 == null) continue;
       const d0 = f0 - s0, d1 = f1 - s1;
       const t = d0 !== d1 ? clamp(d0 / (d0 - d1), 0, 1) : 0;
-      const cx = x(c.index - 1) + t * (x(c.index) - x(c.index - 1)), cy = y(s0 + t * (s1 - s0));
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-      ctx.fillStyle = col.surface;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = c.up ? col.up : col.down;
-      ctx.stroke();
+      ring(x(c.index - 1) + t * (x(c.index) - x(c.index - 1)), y(s0 + t * (s1 - s0)), c.tone);
     }
 
     if (scrub != null && scrub >= from && scrub <= to) {
@@ -290,7 +298,8 @@
     const priceIsFast = asset.fast <= 1;
     const fast = avg(bars.closes, asset.fast);
     const slow = asset.kind === 'level' ? bars.closes.map(() => asset.slow) : avg(bars.closes, asset.slow);
-    const crosses = C.crosses(chosen, bars.closes);
+    // RSI and MACD events are ringed on the close of their bar, not on the EMA lines the chart shows with them.
+    const crosses = C.crosses(chosen, bars.closes).map(c => Object.assign({}, c, { tone: C.tone(chosen, c.up), onPrice: !own }));
     const bands = opts.has('bands') ? C.bollinger(bars.closes) : null;
     const rsi = opts.has('rsi') ? C.rsi(bars.closes) : null;
     const macd = opts.has('macd') ? C.macd(bars.closes) : null;

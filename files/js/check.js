@@ -264,17 +264,26 @@
       const states = g.items.map(a => (entries[a.id] && entries[a.id].key === C.key(a)) ? entries[a.id].state : null);
       const bars = S.bars(g.symbol);
       return {
+        // RSI above its upper level counts red and below its lower level green, as on the asset screen.
         symbol: g.symbol, name: g.name, up: states.filter(s => s === 'above').length, down: states.filter(s => s === 'below').length,
+        rsiHigh: g.items.filter((a, i) => a.kind === 'rsi' && states[i] === 'above').length,
+        rsiLow: g.items.filter((a, i) => a.kind === 'rsi' && states[i] === 'below').length,
         quote: C.quoteOf(bars), trend: bars ? bars.closes.slice(-60) : []
       };
     });
     const checked = S.lastChecked();
     // The arrows for an asset's crossings: green up, red down, with counts when there is more than one.
+    // RSI is the other way round: above 70 is a red up arrow, below 30 a green down arrow.
     const arrows = l => {
       const many = l.up + l.down > 1;
       const out = [];
-      if (l.up > 0) out.push([many ? '↑' + l.up : '↑', 'up']);
-      if (l.down > 0) out.push([(out.length ? ' ' : '') + (many ? '↓' + l.down : '↓'), 'down']);
+      const add = (n, arrow, tone) => {
+        if (n > 0) out.push([(out.length ? ' ' : '') + (many ? arrow + n : arrow), tone]);
+      };
+      add(l.up - l.rsiHigh, '↑', 'up');
+      add(l.rsiHigh, '↑', 'down');
+      add(l.down - l.rsiLow, '↓', 'down');
+      add(l.rsiLow, '↓', 'up');
       return out;
     };
     const change = (l, digits) => l.quote && l.quote.change != null ? [[C.signed(l.quote.change, digits), l.quote.change >= 0 ? 'up' : 'down']] : [];
